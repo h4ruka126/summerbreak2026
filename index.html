@@ -117,6 +117,11 @@
     cursor:pointer;box-shadow:var(--shadow);
   }
   .account-pill:hover{color:var(--coral-dark);border-color:var(--coral);}
+  .avatar-circle{
+    width:20px;height:20px;border-radius:50%;overflow:hidden;flex:none;
+    border:1.5px solid var(--line);cursor:pointer;display:inline-flex;
+  }
+  .avatar-circle svg, .avatar-circle img{width:100%;height:100%;object-fit:cover;display:block;}
   .tide-wrap{
     position:relative;height:54px;margin-top:14px;
   }
@@ -359,7 +364,28 @@
 
 <div class="hero">
   <div class="account-pill" id="accountPill">
-    <svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c1.6-4 5-6 7.5-6s5.9 2 7.5 6"/></svg>
+    <label for="avatarInput" class="avatar-circle" id="avatarCircle" title="Change profile picture">
+      <svg id="avatarDefaultSvg" viewBox="0 0 60 60">
+        <rect width="60" height="60" fill="url(#gBlushPale)"/>
+        <circle cx="30" cy="23" r="11" fill="url(#gBlush)"/>
+        <path d="M6,60 a24,26 0 0 1 48,0 Z" fill="url(#gBlush)"/>
+        <g transform="translate(36,4) scale(0.3)">
+          <g fill="url(#gBlush)" stroke="#C97B72" stroke-width="1.1">
+            <path d="M30,30 C22,20 22,4 30,-2 C38,4 38,20 30,30 Z"/>
+            <path d="M30,30 C22,20 22,4 30,-2 C38,4 38,20 30,30 Z" transform="rotate(120 30 30)"/>
+            <path d="M30,30 C22,20 22,4 30,-2 C38,4 38,20 30,30 Z" transform="rotate(240 30 30)"/>
+          </g>
+          <g fill="url(#gBlushSoft)" stroke="#C97B72" stroke-width="1.1">
+            <path d="M30,30 C25,23 25,12 30,6 C35,12 35,23 30,30 Z" transform="rotate(60 30 30)"/>
+            <path d="M30,30 C25,23 25,12 30,6 C35,12 35,23 30,30 Z" transform="rotate(180 30 30)"/>
+            <path d="M30,30 C25,23 25,12 30,6 C35,12 35,23 30,30 Z" transform="rotate(300 30 30)"/>
+          </g>
+          <circle cx="30" cy="30" r="2" fill="url(#gFlowerCenter)"/>
+        </g>
+      </svg>
+      <img id="avatarImg" style="display:none;">
+    </label>
+    <input type="file" id="avatarInput" accept="image/*" style="display:none;">
     <span id="accountPillText">Log in to sync</span>
   </div>
 
@@ -665,7 +691,8 @@
     ].map(t => ({id: uid(), label: t, done:false})),
     trips: [],
     events: {}, // "YYYY-MM-DD": [{id, label, kind}]
-    journal: []
+    journal: [],
+    profilePhoto: null
   });
 
   function uid(){ return Math.random().toString(36).slice(2,10); }
@@ -1137,6 +1164,7 @@
     renderTrips();
     renderJournal();
     renderCalendar();
+    updateAvatarUI();
   }
 
   // ---------- ACCOUNT / CLOUD SYNC ----------
@@ -1188,6 +1216,28 @@
     if(currentUser){ pillText.textContent = `${currentUser.email} · Log out`; }
     else { pillText.textContent = 'Log in to sync'; }
   }
+
+  function updateAvatarUI(){
+    const img = document.getElementById('avatarImg');
+    const defaultSvg = document.getElementById('avatarDefaultSvg');
+    if(data.profilePhoto){
+      img.src = data.profilePhoto;
+      img.style.display = 'block';
+      defaultSvg.style.display = 'none';
+    } else {
+      img.style.display = 'none';
+      defaultSvg.style.display = 'block';
+    }
+  }
+  document.getElementById('avatarInput').addEventListener('change', async e=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    try{
+      data.profilePhoto = await readAndCompressImage(file, 300, 0.8);
+      save(); updateAvatarUI();
+    }catch(err){ console.error('avatar read failed', err); }
+    e.target.value = '';
+  });
 
   const authModalBg = document.getElementById('authModalBg');
   function openAuthModal(){
@@ -1243,7 +1293,7 @@
     }
   });
 
-  document.getElementById('accountPill').addEventListener('click', async ()=>{
+  document.getElementById('accountPillText').addEventListener('click', async ()=>{
     if(!sb){ return; }
     if(currentUser){
       await sb.auth.signOut();
